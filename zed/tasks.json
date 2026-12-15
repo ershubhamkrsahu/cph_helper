@@ -1,0 +1,10 @@
+[
+  {
+    "label": "CPH: Run input.txt -> output.txt",
+    "command": "/home/legion/.local/bin/cph-popup",
+    "args": ["$ZED_FILE"],
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "never"
+  }
+]

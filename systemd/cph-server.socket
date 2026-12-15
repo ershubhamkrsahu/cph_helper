@@ -1,0 +1,8 @@
+[Unit]
+Description=Competitive Companion listener socket (cph-server)
+
+[Socket]
+ListenStream=127.0.0.1:10045
+
+[Install]
+WantedBy=sockets.target
