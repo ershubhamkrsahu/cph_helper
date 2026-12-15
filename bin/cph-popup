@@ -370,6 +370,21 @@ def main():
         event.widget.mark_set(tk.INSERT, "end-1c")
         return "break"
 
+    def replace_sel_on_key(event):
+        if event.state & 0x4 or event.state & 0x8:  # ignore Ctrl/Alt shortcuts
+            return None
+        if event.char and in_box.tag_ranges("sel"):
+            in_box.delete("sel.first", "sel.last")
+        return None
+
+    def replace_sel_on_paste(_event):
+        if in_box.tag_ranges("sel"):
+            in_box.delete("sel.first", "sel.last")
+        return None
+
+    in_box.bind("<Key>", replace_sel_on_key)
+    in_box.bind("<<Paste>>", replace_sel_on_paste)
+
     for box in (in_box, out_box):
         box.bind("<Control-a>", select_all)
         box.bind("<Control-A>", select_all)
