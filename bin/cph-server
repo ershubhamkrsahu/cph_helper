@@ -33,6 +33,30 @@ signed main() {
 }
 """
 
+PY_TEMPLATE = """import sys
+input = sys.stdin.readline
+
+
+def solve():
+    pass
+
+
+if __name__ == "__main__":
+    solve()
+"""
+
+JAVA_TEMPLATE = """import java.io.*;
+import java.util.*;
+
+public class {class_name} {
+    public static void main(String[] args) throws Exception {
+        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
+        StringBuilder out = new StringBuilder();
+        System.out.print(out);
+    }
+}
+"""
+
 
 def sanitize(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_") or "problem"
@@ -57,7 +81,7 @@ def get_active_zed_workspace() -> Path | None:
     return None
 
 
-def make_handler(base_dir: Path):
+def make_handler(base_dir: Path, lang: str):
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             length = int(self.headers.get("Content-Length", 0))
@@ -69,9 +93,22 @@ def make_handler(base_dir: Path):
                 active_ws = get_active_zed_workspace()
                 target_dir = active_ws if active_ws else (base_dir / group)
                 target_dir.mkdir(parents=True, exist_ok=True)
-                cpp_file = target_dir / f"{name}.cpp"
-                if not cpp_file.exists():
-                    cpp_file.write_text(CPP_TEMPLATE, encoding="utf-8")
+
+                if lang == "py":
+                    src_file = target_dir / f"{name}.py"
+                    template = PY_TEMPLATE
+                elif lang == "java":
+                    class_name = re.sub(r"[^A-Za-z0-9_]", "_", name)
+                    if not class_name or class_name[0].isdigit():
+                        class_name = f"Solution_{class_name}"
+                    src_file = target_dir / f"{class_name}.java"
+                    template = JAVA_TEMPLATE.replace("{class_name}", class_name)
+                else:
+                    src_file = target_dir / f"{name}.cpp"
+                    template = CPP_TEMPLATE
+
+                if not src_file.exists():
+                    src_file.write_text(template, encoding="utf-8")
 
                 tests_dir = Path.home() / ".cache/cph-tests" / name
                 tests_dir.mkdir(parents=True, exist_ok=True)
@@ -86,9 +123,9 @@ def make_handler(base_dir: Path):
 
                 io_dir = Path.home() / ".cache/cph-io"
                 io_dir.mkdir(parents=True, exist_ok=True)
-                (io_dir / "last_cpp").write_text(str(cpp_file), encoding="utf-8")
+                (io_dir / "last_src").write_text(str(src_file), encoding="utf-8")
 
-                subprocess.Popen(["zeditor", "-e", str(cpp_file)])
+                subprocess.Popen(["zeditor", "-e", str(src_file)])
 
                 self.send_response(200)
                 self.end_headers()
@@ -116,11 +153,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=10045)
     parser.add_argument("--dir", default=os.path.expanduser("~/Work/problems"))
+    parser.add_argument(
+        "--lang",
+        choices=("cpp", "py", "java"),
+        default=os.environ.get("CPH_LANG", "cpp"),
+    )
     args = parser.parse_args()
 
     base_dir = Path(args.dir).expanduser().resolve()
     base_dir.mkdir(parents=True, exist_ok=True)
-    handler = make_handler(base_dir)
+    handler = make_handler(base_dir, args.lang)
 
     if os.environ.get("LISTEN_FDS") == "1":
         server = SocketActivatedHTTPServer(3, handler)

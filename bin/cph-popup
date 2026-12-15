@@ -13,8 +13,10 @@ IO_DIR = Path.home() / ".cache/cph-io"
 IO_DIR.mkdir(parents=True, exist_ok=True)
 IN_FILE = IO_DIR / "input.txt"
 OUT_FILE = IO_DIR / "output.txt"
+LAST_SRC = IO_DIR / "last_src"
 LAST_CPP = IO_DIR / "last_cpp"
 FONT_FILE = IO_DIR / "font_size"
+SUPPORTED_EXTS = (".cpp", ".py", ".java")
 
 # Zed One Dark palette
 BG = "#282c34"
@@ -28,18 +30,19 @@ RED = "#e06c75"
 YELLOW = "#e5c07b"
 
 
-def resolve_cpp() -> Path | None:
+def resolve_source() -> Path | None:
     for candidate in (
         sys.argv[1] if len(sys.argv) > 1 else "",
         os.environ.get("ZED_FILE", ""),
     ):
-        if candidate.endswith(".cpp") and Path(candidate).is_file():
-            LAST_CPP.write_text(candidate, encoding="utf-8")
+        if candidate.endswith(SUPPORTED_EXTS) and Path(candidate).is_file():
+            LAST_SRC.write_text(candidate, encoding="utf-8")
             return Path(candidate)
-    if LAST_CPP.is_file():
-        p = Path(LAST_CPP.read_text(encoding="utf-8").strip())
-        if p.is_file():
-            return p
+    for fallback in (LAST_SRC, LAST_CPP):
+        if fallback.is_file():
+            p = Path(fallback.read_text(encoding="utf-8").strip())
+            if p.is_file() and p.suffix in SUPPORTED_EXTS:
+                return p
     return None
 
 
@@ -97,8 +100,8 @@ def make_rounded_button(
 
 
 def main():
-    cpp_path = resolve_cpp()
-    file_label = cpp_path.name if cpp_path else "No .cpp file"
+    src_path = resolve_source()
+    file_label = src_path.name if src_path else "No source file"
 
     root = tk.Tk()
     root.title(f"CPH Runner — {file_label}")
@@ -254,30 +257,64 @@ def main():
         out_box.see("1.0")
 
     def worker(src: Path, inp: str):
-        bin_path = Path("/tmp/cph_popup_bin")
-        meta_path = Path("/tmp/cph_popup_meta")
-        mtime = f"{src}:{src.stat().st_mtime_ns}"
-        need_compile = not (
-            bin_path.is_file() and meta_path.is_file() and meta_path.read_text() == mtime
-        )
+        ext = src.suffix
+        cached = False
 
-        if need_compile:
-            root.after(0, lambda: set_phase("Compiling...", YELLOW))
-            comp = subprocess.run(
-                ["g++", "-std=c++20", "-O0", "-Wall", str(src), "-o", str(bin_path)],
-                capture_output=True, text=True
+        if ext == ".cpp":
+            bin_path = Path("/tmp/cph_popup_bin")
+            meta_path = Path("/tmp/cph_popup_meta")
+            mtime = f"{src}:{src.stat().st_mtime_ns}"
+            need_compile = not (
+                bin_path.is_file() and meta_path.is_file() and meta_path.read_text() == mtime
             )
-            if comp.returncode != 0:
-                meta_path.unlink(missing_ok=True)
-                root.after(0, lambda: set_output(comp.stderr, RED, "Compile Error", RED))
-                return
-            meta_path.write_text(mtime, encoding="utf-8")
+            if need_compile:
+                root.after(0, lambda: set_phase("Compiling C++...", YELLOW))
+                comp = subprocess.run(
+                    ["g++", "-std=c++20", "-O0", "-Wall", str(src), "-o", str(bin_path)],
+                    capture_output=True, text=True
+                )
+                if comp.returncode != 0:
+                    meta_path.unlink(missing_ok=True)
+                    root.after(0, lambda: set_output(comp.stderr, RED, "Compile Error", RED))
+                    return
+                meta_path.write_text(mtime, encoding="utf-8")
+            else:
+                cached = True
+            cmd = [str(bin_path)]
+        elif ext == ".java":
+            class_dir = Path("/tmp/cph_java_classes")
+            class_dir.mkdir(parents=True, exist_ok=True)
+            meta_path = Path("/tmp/cph_java_meta")
+            class_file = class_dir / f"{src.stem}.class"
+            mtime = f"{src}:{src.stat().st_mtime_ns}"
+            need_compile = not (
+                class_file.is_file() and meta_path.is_file() and meta_path.read_text() == mtime
+            )
+            if need_compile:
+                root.after(0, lambda: set_phase("Compiling Java...", YELLOW))
+                comp = subprocess.run(
+                    ["javac", "-d", str(class_dir), str(src)],
+                    capture_output=True, text=True
+                )
+                if comp.returncode != 0:
+                    meta_path.unlink(missing_ok=True)
+                    root.after(0, lambda: set_output(comp.stderr, RED, "Compile Error", RED))
+                    return
+                meta_path.write_text(mtime, encoding="utf-8")
+            else:
+                cached = True
+            cmd = ["java", "-cp", str(class_dir), src.stem]
+        elif ext == ".py":
+            cmd = ["python3", str(src)]
+        else:
+            root.after(0, lambda: set_output(f"Unsupported file type: {ext}", RED, "Unsupported", RED))
+            return
 
         root.after(0, lambda: set_phase("Running...", ACCENT))
         t0 = time.perf_counter()
         try:
             res = subprocess.run(
-                [str(bin_path)], input=inp, capture_output=True, text=True, timeout=5
+                cmd, input=inp, capture_output=True, text=True, timeout=5
             )
             elapsed_ms = int((time.perf_counter() - t0) * 1000)
             combined = res.stdout + (f"\n[stderr]\n{res.stderr}" if res.stderr else "")
@@ -293,7 +330,7 @@ def main():
                     ),
                 )
             else:
-                tag = "OK" if need_compile else "OK (cached)"
+                tag = "OK (cached)" if cached else "OK"
                 root.after(
                     0,
                     lambda: set_output(combined, GREEN, f"{tag} • {elapsed_ms} ms", GREEN),
@@ -307,10 +344,10 @@ def main():
         nonlocal running, spinner_idx
         if running:
             return "break"
-        src = resolve_cpp()
+        src = resolve_source()
         if not src:
             set_output(
-                "No .cpp file found. Open a .cpp file in Zed first.",
+                "No .cpp, .py, or .java file found. Open one in Zed first.",
                 RED, "No file", RED
             )
             return "break"
@@ -348,7 +385,7 @@ def main():
     root.bind("<Escape>", lambda _e: root.destroy())
 
     in_box.focus_set()
-    if cpp_path and in_box.get("1.0", "end-1c").strip():
+    if src_path and in_box.get("1.0", "end-1c").strip():
         root.after(50, run_code)
 
     root.mainloop()
