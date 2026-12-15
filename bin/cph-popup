@@ -108,8 +108,12 @@ def main():
     w, h = 740, 780
     sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
     root.geometry(f"{w}x{h}+{(sw - w) // 2}+{(sh - h) // 2}")
+    root.minsize(420, 360)
     root.configure(bg=BG)
     root.attributes("-topmost", True)
+    root.columnconfigure(0, weight=1)
+    root.rowconfigure(2, weight=1)  # in_box
+    root.rowconfigure(4, weight=1)  # out_box
 
     init_size = 13
     if FONT_FILE.is_file():
@@ -124,7 +128,7 @@ def main():
 
     # Header bar
     header = tk.Frame(root, bg=SURFACE, highlightthickness=1, highlightbackground=BORDER)
-    header.pack(fill=tk.X, padx=12, pady=(12, 8))
+    header.grid(row=0, column=0, sticky="ew", padx=12, pady=(12, 8))
 
     tk.Label(
         header, text=f"  {file_label}", fg=FG, bg=SURFACE, font=font_bold, pady=8
@@ -137,7 +141,7 @@ def main():
 
     # Input section
     in_hdr = tk.Frame(root, bg=BG)
-    in_hdr.pack(fill=tk.X, padx=12, pady=(2, 4))
+    in_hdr.grid(row=1, column=0, sticky="ew", padx=12, pady=(2, 4))
     tk.Label(in_hdr, text="INPUT", fg=FG_DIM, bg=BG, font=font_bold).pack(side=tk.LEFT)
 
     def clear_input(_event=None):
@@ -152,18 +156,18 @@ def main():
     ).pack(side=tk.RIGHT)
 
     in_box = tk.Text(
-        root, height=11, bg=SURFACE, fg=FG, insertbackground=ACCENT,
+        root, height=4, bg=SURFACE, fg=FG, insertbackground=ACCENT,
         selectbackground=BORDER, selectforeground=FG,
         highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT,
         font=font_mono, relief=tk.FLAT, padx=10, pady=8, undo=True
     )
-    in_box.pack(fill=tk.BOTH, expand=True, padx=12, pady=(0, 10))
+    in_box.grid(row=2, column=0, sticky="nsew", padx=12, pady=(0, 10))
     if IN_FILE.is_file():
         in_box.insert("1.0", IN_FILE.read_text(encoding="utf-8"))
 
     # Action / Output header
     out_hdr = tk.Frame(root, bg=BG)
-    out_hdr.pack(fill=tk.X, padx=12, pady=(0, 4))
+    out_hdr.grid(row=3, column=0, sticky="ew", padx=12, pady=(0, 4))
     tk.Label(out_hdr, text="OUTPUT", fg=FG_DIM, bg=BG, font=font_bold).pack(side=tk.LEFT)
 
     def copy_output(_event=None):
@@ -189,16 +193,16 @@ def main():
     copy_btn.pack(side=tk.RIGHT, padx=(0, 8))
 
     out_box = tk.Text(
-        root, height=13, bg=SURFACE, fg=GREEN, insertbackground=ACCENT,
+        root, height=4, bg=SURFACE, fg=GREEN, insertbackground=ACCENT,
         selectbackground=BORDER, selectforeground=FG,
         highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT,
         font=font_mono, relief=tk.FLAT, padx=10, pady=8
     )
-    out_box.pack(fill=tk.BOTH, expand=True, padx=12, pady=(0, 6))
+    out_box.grid(row=4, column=0, sticky="nsew", padx=12, pady=(0, 6))
 
     # Footer hints & font size slider
     footer = tk.Frame(root, bg=BG)
-    footer.pack(fill=tk.X, padx=12, pady=(0, 6))
+    footer.grid(row=5, column=0, sticky="ew", padx=12, pady=(0, 6))
 
     tk.Label(
         footer,
