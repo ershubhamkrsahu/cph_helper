@@ -4,7 +4,8 @@
     "bindings": {
       "ctrl-b": "project_panel::Toggle",
       "ctrl-shift-e": "project_panel::ToggleFocus",
-      "ctrl-shift-q": ["task::Spawn", { "task_name": "CPH: Run input.txt -> output.txt" }]
+      "ctrl-shift-q": ["task::Spawn", { "task_name": "CPH: Run input.txt -> output.txt" }],
+      "ctrl-space": ["task::Spawn", { "task_name": "CPH: Run input.txt -> output.txt" }]
     }
   },
   {
@@ -12,7 +13,8 @@
     "bindings": {
       "ctrl-b": "project_panel::Toggle",
       "ctrl-enter": ["task::Spawn", { "task_name": "CPH: Run input.txt -> output.txt" }],
-      "ctrl-shift-q": ["task::Spawn", { "task_name": "CPH: Run input.txt -> output.txt" }]
+      "ctrl-shift-q": ["task::Spawn", { "task_name": "CPH: Run input.txt -> output.txt" }],
+      "ctrl-space": ["task::Spawn", { "task_name": "CPH: Run input.txt -> output.txt" }]
     }
   }
 ]

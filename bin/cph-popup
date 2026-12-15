@@ -382,6 +382,7 @@ def main():
     root.bind("<Control-Shift-C>", copy_output)
     root.bind("<Control-Shift-Q>", lambda _e: root.destroy())
     root.bind("<Control-Shift-q>", lambda _e: root.destroy())
+    root.bind("<Control-space>", lambda _e: root.destroy())
     root.bind("<Escape>", lambda _e: root.destroy())
 
     in_box.focus_set()
