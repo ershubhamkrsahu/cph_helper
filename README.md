@@ -2,6 +2,8 @@
 
 Lightweight Competitive Programming Helper for the **Zed** editor on Linux:
 
+![CPH Runner](assets/screenshot.png)
+
 1. **On-Demand Competitive Companion Listener (`cph-server`)**
    - Uses **systemd socket activation** (`127.0.0.1:10045`): 0% CPU/RAM when idle; wakes up for an instant only when you click Competitive Companion in your browser.
    - Automatically detects your active Zed workspace from Zed's SQLite DB, creates `<Problem>.cpp` (or `.py` / `.java` via `--lang` / `CPH_LANG`), and opens it in your active Zed window (`zeditor -e`).
