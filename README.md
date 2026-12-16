@@ -1,34 +1,56 @@
 # zed-cph
 
-Lightweight, native **Rust** Competitive Programming Helper for the **Zed** editor on Linux:
+> **Fast, zero-idle Competitive Programming Helper for [Zed](https://zed.dev) — built in Rust.**
 
 ![CPH Runner](assets/screenshot.png)
 
-1. **On-Demand Competitive Companion Listener (`crates/cph-server`, ~508 KB binary)**
-   - Uses **systemd socket activation** (`127.0.0.1:10045`): 0% CPU/RAM when idle; wakes up for a few milliseconds only when you click Competitive Companion in your browser.
-   - Reads your active Zed workspace directly from Zed's SQLite DB (`rusqlite`), creates `<Problem>.cpp` (or `.py` / `.java` via `--lang` / `CPH_LANG`), and opens it in your active Zed window (`zeditor -e`).
+Zed extensions run inside a WebAssembly sandbox and cannot bind localhost sockets or spawn native GUI panels. **`zed-cph`** bridges that gap with two lightweight native Rust binaries: an on-demand **Competitive Companion** listener (`cph-server`) and a GPU-rendered **Zed One Dark** I/O runner (`cph-popup`).
 
-2. **GPU-Rendered Zed-Themed I/O Runner Popup (`crates/cph-popup`, `egui`/`eframe`)**
-   - Standalone native Wayland/X11 binary (no Python/Tkinter runtime needed) with Zed One Dark styling and `JetBrainsMono Nerd Font`.
-   - Supports **C++ (`.cpp`)**, **Python (`.py`)**, and **Java (`.java`)** automatically based on the active file extension.
-   - Async compilation/execution with animated spinner, millisecond timing, 5s TLE protection, and `mtime`-based binary/class caching for C++ & Java (instant re-runs when only input changes).
-   - Persistent global `input.txt` / `output.txt` in `~/.cache/cph-io/` so your project folders stay clean.
-   - Responsive 50/50 split layout, live font-size slider (`9–24pt`), rounded buttons, and full keyboard shortcuts.
+---
 
-## Shortcuts
+## Features
 
-| Context | Shortcut | Action |
-|---|---|---|
-| Zed | `Ctrl+Space` / `Ctrl+Enter` / `Ctrl+Shift+Q` | Open CPH Runner popup |
-| Popup | `Ctrl+S` / `Ctrl+Enter` | Compile & Run |
-| Popup | `Ctrl+A` | Select All (Input / Output) |
-| Popup | `Ctrl+L` | Clear Input |
-| Popup | `Ctrl+Shift+C` | Copy Output |
-| Popup | `Esc` / `Ctrl+Space` / `Ctrl+Shift+Q` | Close popup |
+- **Zero-Idle Listener (`cph-server`, ~508 KB)**
+  - Uses **systemd socket activation** (`127.0.0.1:10045`): consumes **0% CPU and 0 MB RAM** while idle; wakes up for a few milliseconds only when you click Competitive Companion in your browser.
+  - Reads your active workspace directly from Zed's SQLite database (`rusqlite`), creates `<Problem>.cpp` (or `.py` / `.java`), and opens it in your active Zed window (`zeditor -e`).
+  - Keeps your project directory clean by storing parsed test cases in `~/.cache/cph-tests/` and global I/O in `~/.cache/cph-io/`.
 
-## Install
+- **GPU-Rendered I/O Runner (`cph-popup`, `egui` / `eframe`)**
+  - Standalone Wayland/X11 native binary styled after Zed's **One Dark** theme with `JetBrainsMono Nerd Font`.
+  - **Multi-language support:** Automatically detects **C++ (`.cpp`)**, **Python (`.py`)**, and **Java (`.java`)** from the active file.
+  - **Instant re-runs:** Caches compiled C++ binaries and Java `.class` files by modification time (`mtime`), skipping recompilation when only the input changes.
+  - **Async execution & UX:** Non-blocking background compilation/execution with animated spinner, millisecond timing, 5-second TLE protection, dimmed output while running, responsive 50/50 split layout, and a persistent live font-size slider (`9–24pt`).
 
-Requires Rust (`cargo`), `sqlite`, and standard Wayland/X11/OpenGL libraries.
+---
+
+## How It Works
+
+```text
+Browser (Competitive Companion)
+   │  POST http://127.0.0.1:10045
+   ▼
+systemd (cph-server.socket) ──wakes──▶ cph-server ──creates <Problem>.cpp──▶ zeditor -e
+                                                                                  │
+                                                       Ctrl+Space / Ctrl+Enter ◀──┘
+                                                                  │
+                                                                  ▼
+                                                              cph-popup
+                                                    (g++ / javac / python3)
+```
+
+---
+
+## Prerequisites
+
+- **Linux** with `systemd` user session (Wayland or X11)
+- **Rust** toolchain (`cargo` & `rustc`)
+- **System libraries:** `sqlite` (`libsqlite3`), `wayland` / `xkbcommon` / OpenGL (`mesa`)
+- **Compilers / Runtimes:** `g++` (C++), `python3` (Python), `javac`/`java` (Java)
+- **[Competitive Companion](https://github.com/jmerle/competitive-companion)** browser extension ([Chrome](https://chromewebstore.google.com/detail/competitive-companion/cjnmckjndlpiamhfimnnjmnckgghkjbl) / [Firefox](https://addons.mozilla.org/en-US/firefox/addon/competitive-companion/))
+
+---
+
+## Installation
 
 ```bash
 git clone https://github.com/ershubhamkrsahu/zed-cph.git
@@ -36,4 +58,48 @@ cd zed-cph
 ./install.sh
 ```
 
-> **Note:** Back up `zed/tasks.json` and `zed/keymap.json` before running `./install.sh` if you already have custom Zed tasks or keybindings.
+What `./install.sh` does:
+1. Builds release binaries (`cargo build --release`) and installs `cph-server` & `cph-popup` to `~/.local/bin/`.
+2. Installs and enables `cph-server.socket` & `cph-server.service` in `~/.config/systemd/user/`.
+3. Copies `zed/tasks.json` and `zed/keymap.json` to `~/.config/zed/`.
+
+> **Note:** If you already have custom `~/.config/zed/tasks.json` or `~/.config/zed/keymap.json` files, back them up or merge them manually before running `./install.sh`.
+
+---
+
+## Keyboard Shortcuts
+
+| Context | Shortcut | Action |
+| :--- | :--- | :--- |
+| **Zed** | `Ctrl+Space` / `Ctrl+Enter` / `Ctrl+Shift+Q` | Open CPH Runner popup |
+| **Popup** | `Ctrl+S` / `Ctrl+Enter` | Compile & Run |
+| **Popup** | `Ctrl+A` | Select All (Input / Output) |
+| **Popup** | `Ctrl+L` | Clear Input |
+| **Popup** | `Ctrl+Shift+C` | Copy Output to clipboard |
+| **Popup** | `Esc` / `Ctrl+Space` / `Ctrl+Shift+Q` | Close popup |
+
+---
+
+## Changing Default Language (`cph-server`)
+
+By default, `cph-server` generates `.cpp` files. To switch to Python or Java, edit `~/.config/systemd/user/cph-server.service` and pass `--lang py` or `--lang java` (or set `CPH_LANG=py` / `CPH_LANG=java`):
+
+```ini
+ExecStart=/home/legion/.local/bin/cph-server --dir /home/legion/Work/problems --lang py
+```
+
+Then reload systemd:
+```bash
+systemctl --user daemon-reload
+```
+
+---
+
+## Uninstall
+
+```bash
+systemctl --user disable --now cph-server.socket
+rm -f ~/.local/bin/cph-server ~/.local/bin/cph-popup
+rm -f ~/.config/systemd/user/cph-server.socket ~/.config/systemd/user/cph-server.service
+systemctl --user daemon-reload
+```
