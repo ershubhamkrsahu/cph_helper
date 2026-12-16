@@ -3,5 +3,5 @@ Description=Competitive Companion listener (cph-server)
 Requires=cph-server.socket
 
 [Service]
-ExecStart=/usr/bin/python3 /home/legion/.local/bin/cph-server --dir /home/legion/Work/problems
+ExecStart=/home/legion/.local/bin/cph-server --dir /home/legion/Work/problems
 StandardInput=null

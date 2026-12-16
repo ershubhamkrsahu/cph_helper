@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/cph-server",
+    "crates/cph-popup",
+]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = 3
