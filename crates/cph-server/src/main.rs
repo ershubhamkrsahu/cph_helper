@@ -206,6 +206,9 @@ fn process_payload(body: &[u8], base_dir: &Path, lang: Lang) -> Result<(), Strin
         .map_err(|e| e.to_string())?;
 
     let _ = Command::new("zeditor").arg("-e").arg(&src_file).spawn();
+    let _ = Command::new("hyprctl")
+        .args(["dispatch", "focuswindow", "class:dev.zed.Zed"])
+        .spawn();
     Ok(())
 }
 
