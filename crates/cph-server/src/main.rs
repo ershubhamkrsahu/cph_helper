@@ -205,10 +205,10 @@ fn process_payload(body: &[u8], base_dir: &Path, lang: Lang) -> Result<(), Strin
     fs::write(io_dir.join("last_src"), src_file.to_string_lossy().as_ref())
         .map_err(|e| e.to_string())?;
 
-    let _ = Command::new("zeditor").arg("-e").arg(&src_file).spawn();
+    let _ = Command::new("zeditor").arg("-e").arg(&src_file).output();
     let _ = Command::new("hyprctl")
         .args(["dispatch", "focuswindow", "class:dev.zed.Zed"])
-        .spawn();
+        .output();
     Ok(())
 }
 
