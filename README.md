@@ -1,6 +1,6 @@
-# zed-cph
+# cph_helper
 
-> **Fast, zero-idle Competitive Programming Helper for [Zed](https://zed.dev) — built in Rust.**
+> **Fast, zero-idle Competitive Programming Helper for [Zed](https://zed.dev) & [VS Code](https://code.visualstudio.com) — built in Rust.**
 
 ![CPH Runner](assets/screenshot.png)
 
@@ -52,9 +52,15 @@ systemd (cph-server.socket) ──wakes──▶ cph-server ──creates <Probl
 
 ## Installation
 
+**One-line install (no Rust or git clone required):**
 ```bash
-git clone https://github.com/ershubhamkrsahu/zed-cph.git
-cd zed-cph
+curl -fsSL https://raw.githubusercontent.com/ershubhamkrsahu/cph_helper/master/install.sh | bash
+```
+
+Or build from source:
+```bash
+git clone https://github.com/ershubhamkrsahu/cph_helper.git
+cd cph_helper
 ./install.sh
 ```
 
