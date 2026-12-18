@@ -10,8 +10,8 @@ Zed extensions run inside a WebAssembly sandbox and cannot bind localhost socket
 
 ## Features
 
-- **Zero-Idle Listener (`cph-server`, ~508 KB)**
-  - Uses **systemd socket activation** (`127.0.0.1:10045`): consumes **0% CPU and 0 MB RAM** while idle; wakes up for a few milliseconds only when you click Competitive Companion in your browser.
+- **Cross-platform:** Works on **Linux** (Wayland/X11), **macOS**, and **Windows** (`cph-server` + `cph-popup`).
+- **On Linux (`systemd`):** Uses **systemd socket activation** (`127.0.0.1:10045`): consumes **0% CPU and 0 MB RAM** while idle; wakes up for a few milliseconds only when you click Competitive Companion in your browser.
   - Reads your active workspace directly from Zed's SQLite database (`rusqlite`), creates `<Problem>.cpp` (or `.py` / `.java`), and opens it in your active Zed window (`zeditor -e`).
   - Keeps your project directory clean by storing parsed test cases in `~/.cache/cph-tests/` and global I/O in `~/.cache/cph-io/`.
 
@@ -42,8 +42,8 @@ systemd (cph-server.socket) ──wakes──▶ cph-server ──creates <Probl
 
 ## Prerequisites
 
-- **Linux** with `systemd` user session (Wayland or X11)
-- **Rust** toolchain (`cargo` & `rustc`)
+- **OS:** Linux (`systemd`, Wayland/X11), macOS, or Windows
+- **Rust** toolchain (`cargo` & `rustc`) *(only if building from source; Linux/macOS/Windows binaries are available in [Releases](https://github.com/ershubhamkrsahu/cph_helper/releases))*
 - **System libraries:** `sqlite` (`libsqlite3`), `wayland` / `xkbcommon` / OpenGL (`mesa`)
 - **Compilers / Runtimes:** `g++` (C++), `python3` (Python), `javac`/`java` (Java)
 - **[Competitive Companion](https://github.com/jmerle/competitive-companion)** browser extension ([Chrome](https://chromewebstore.google.com/detail/competitive-companion/cjnmckjndlpiamhfimnnjmnckgghkjbl) / [Firefox](https://addons.mozilla.org/en-US/firefox/addon/competitive-companion/))
