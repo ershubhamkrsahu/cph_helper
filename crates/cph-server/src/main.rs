@@ -4,6 +4,7 @@ use std::env;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+#[cfg(unix)]
 use std::os::unix::io::FromRawFd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -99,8 +100,9 @@ impl Lang {
 
 fn home_dir() -> PathBuf {
     env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/tmp"))
+        .unwrap_or_else(env::temp_dir)
 }
 
 fn sanitize(name: &str) -> String {
@@ -139,8 +141,21 @@ fn sanitize_java_class(name: &str) -> String {
     }
 }
 
+fn zed_db_path() -> PathBuf {
+    if cfg!(target_os = "macos") {
+        home_dir().join("Library/Application Support/Zed/db/0-stable/db.sqlite")
+    } else if cfg!(target_os = "windows") {
+        env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(home_dir)
+            .join("Zed/db/0-stable/db.sqlite")
+    } else {
+        home_dir().join(".local/share/zed/db/0-stable/db.sqlite")
+    }
+}
+
 fn get_active_zed_workspace() -> Option<PathBuf> {
-    let db_path = home_dir().join(".local/share/zed/db/0-stable/db.sqlite");
+    let db_path = zed_db_path();
     if !db_path.is_file() {
         return None;
     }
@@ -178,10 +193,20 @@ impl EditorChoice {
 }
 
 fn is_process_running(name: &str) -> bool {
-    Command::new("pgrep")
-        .args(["-x", name])
-        .output()
-        .is_ok_and(|o| o.status.success())
+    #[cfg(unix)]
+    {
+        Command::new("pgrep")
+            .args(["-x", name])
+            .output()
+            .is_ok_and(|o| o.status.success())
+    }
+    #[cfg(windows)]
+    {
+        Command::new("tasklist")
+            .args(["/FI", &format!("IMAGENAME eq {name}.exe")])
+            .output()
+            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains(name))
+    }
 }
 
 fn open_in_editor(src_file: &Path, editor: EditorChoice) {
@@ -192,12 +217,16 @@ fn open_in_editor(src_file: &Path, editor: EditorChoice) {
     };
 
     if use_vscode {
-        let _ = Command::new("code").arg("-r").arg(src_file).output();
+        let cmd = if cfg!(windows) { "code.cmd" } else { "code" };
+        let _ = Command::new(cmd).arg("-r").arg(src_file).output();
+        #[cfg(target_os = "linux")]
         let _ = Command::new("hyprctl")
             .args(["dispatch", "focuswindow", "class:code"])
             .output();
     } else {
-        let _ = Command::new("zeditor").arg("-e").arg(src_file).output();
+        let cmd = if cfg!(target_os = "linux") { "zeditor" } else { "zed" };
+        let _ = Command::new(cmd).arg("-e").arg(src_file).output();
+        #[cfg(target_os = "linux")]
         let _ = Command::new("hyprctl")
             .args(["dispatch", "focuswindow", "class:dev.zed.Zed"])
             .output();
@@ -355,12 +384,16 @@ fn main() {
     let lang = Lang::from_str(&lang_str);
     let editor = EditorChoice::from_str(&editor_str);
 
+    #[cfg(unix)]
     if env::var("LISTEN_FDS").ok().as_deref() == Some("1") {
         let listener = unsafe { TcpListener::from_raw_fd(3) };
         if let Ok((stream, _)) = listener.accept() {
             handle_client(stream, &dir, lang, editor);
         }
-    } else if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) {
+        return;
+    }
+
+    if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) {
         for stream in listener.incoming().flatten() {
             handle_client(stream, &dir, lang, editor);
         }

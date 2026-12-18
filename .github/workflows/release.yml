@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            suffix: ""
+            tag: linux-x86_64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            suffix: ""
+            tag: macos-arm64
+          - os: macos-13
+            target: x86_64-apple-darwin
+            suffix: ""
+            tag: macos-x86_64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            suffix: ".exe"
+            tag: windows-x86_64
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install Linux deps
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libxkbcommon-dev libwayland-dev libgl-dev
+
+      - name: Build release
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package artifacts
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/cph-server${{ matrix.suffix }}" "dist/cph-server-${{ matrix.tag }}${{ matrix.suffix }}"
+          cp "target/${{ matrix.target }}/release/cph-popup${{ matrix.suffix }}" "dist/cph-popup-${{ matrix.tag }}${{ matrix.suffix }}"
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*

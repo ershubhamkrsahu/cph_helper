@@ -25,8 +25,9 @@ const SUPPORTED_EXTS: &[&str] = &["cpp", "py", "java"];
 
 fn home_dir() -> PathBuf {
     env::var_os("HOME")
+        .or_else(|| env::var_os("USERPROFILE"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/tmp"))
+        .unwrap_or_else(env::temp_dir)
 }
 
 fn io_dir() -> PathBuf {
@@ -111,8 +112,10 @@ fn run_worker(src: PathBuf, inp: String, tx: Sender<WorkerMsg>, ctx: egui::Conte
 
     let cmd: Vec<String> = match ext {
         "cpp" => {
-            let bin_path = PathBuf::from("/tmp/cph_popup_bin");
-            let meta_path = PathBuf::from("/tmp/cph_popup_meta");
+            let tmp = env::temp_dir();
+            let bin_name = if cfg!(windows) { "cph_popup_bin.exe" } else { "cph_popup_bin" };
+            let bin_path = tmp.join(bin_name);
+            let meta_path = tmp.join("cph_popup_meta");
             let mtime = file_mtime_key(&src);
             let need_compile = !(bin_path.is_file()
                 && fs::read_to_string(&meta_path).is_ok_and(|m| m == mtime));
@@ -155,9 +158,10 @@ fn run_worker(src: PathBuf, inp: String, tx: Sender<WorkerMsg>, ctx: egui::Conte
             vec![bin_path.to_string_lossy().into_owned()]
         }
         "java" => {
-            let class_dir = PathBuf::from("/tmp/cph_java_classes");
+            let tmp = env::temp_dir();
+            let class_dir = tmp.join("cph_java_classes");
             let _ = fs::create_dir_all(&class_dir);
-            let meta_path = PathBuf::from("/tmp/cph_java_meta");
+            let meta_path = tmp.join("cph_java_meta");
             let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("Main");
             let class_file = class_dir.join(format!("{stem}.class"));
             let mtime = file_mtime_key(&src);
@@ -205,7 +209,10 @@ fn run_worker(src: PathBuf, inp: String, tx: Sender<WorkerMsg>, ctx: egui::Conte
                 stem.to_string(),
             ]
         }
-        "py" => vec!["python3".to_string(), src.to_string_lossy().into_owned()],
+        "py" => {
+            let py_cmd = if cfg!(windows) { "python" } else { "python3" };
+            vec![py_cmd.to_string(), src.to_string_lossy().into_owned()]
+        }
         _ => {
             send_done(
                 format!("Unsupported file type: .{ext}"),
@@ -410,8 +417,15 @@ impl CphApp {
 }
 
 fn setup_fonts_and_style(ctx: &egui::Context) {
-    let font_path = Path::new("/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf");
-    if let Ok(bytes) = fs::read(font_path) {
+    let font_candidates = [
+        PathBuf::from("/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf"),
+        home_dir().join("Library/Fonts/JetBrainsMonoNerdFont-Regular.ttf"),
+        env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(home_dir)
+            .join("Microsoft/Windows/Fonts/JetBrainsMonoNerdFont-Regular.ttf"),
+    ];
+    if let Some(bytes) = font_candidates.iter().find_map(|p| fs::read(p).ok()) {
         let mut fonts = FontDefinitions::default();
         fonts.font_data.insert(
             "JetBrainsMono".to_owned(),
