@@ -233,7 +233,22 @@ fn open_in_editor(src_file: &Path, editor: EditorChoice) {
     }
 }
 
-fn process_payload(body: &[u8], base_dir: &Path, lang: Lang, editor: EditorChoice) -> Result<(), String> {
+fn resolve_lang(cli_lang: Option<&str>) -> Lang {
+    if let Some(l) = cli_lang {
+        return Lang::from_str(l);
+    }
+    let lang_file = home_dir().join(".cache/cph-io/default_lang");
+    if let Ok(s) = fs::read_to_string(lang_file) {
+        return Lang::from_str(s.trim());
+    }
+    if let Ok(s) = env::var("CPH_LANG") {
+        return Lang::from_str(s.trim());
+    }
+    Lang::Cpp
+}
+
+fn process_payload(body: &[u8], base_dir: &Path, cli_lang: Option<&str>, editor: EditorChoice) -> Result<(), String> {
+    let lang = resolve_lang(cli_lang);
     let payload: ProblemPayload =
         serde_json::from_slice(body).map_err(|e| format!("invalid JSON: {e}"))?;
 
@@ -282,7 +297,7 @@ fn process_payload(body: &[u8], base_dir: &Path, lang: Lang, editor: EditorChoic
     Ok(())
 }
 
-fn handle_client(stream: TcpStream, base_dir: &Path, lang: Lang, editor: EditorChoice) {
+fn handle_client(stream: TcpStream, base_dir: &Path, cli_lang: Option<&str>, editor: EditorChoice) {
     let mut writer = match stream.try_clone() {
         Ok(s) => s,
         Err(_) => return,
@@ -316,7 +331,7 @@ fn handle_client(stream: TcpStream, base_dir: &Path, lang: Lang, editor: EditorC
         return;
     }
 
-    match process_payload(&body, base_dir, lang, editor) {
+    match process_payload(&body, base_dir, cli_lang, editor) {
         Ok(()) => {
             let _ = writer.write_all(
                 b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
@@ -348,7 +363,7 @@ fn expand_tilde(p: &str) -> PathBuf {
 fn main() {
     let mut port: u16 = 10045;
     let mut dir = home_dir().join("Work/problems");
-    let mut lang_str = env::var("CPH_LANG").unwrap_or_else(|_| "cpp".to_string());
+    let mut cli_lang: Option<String> = None;
     let mut editor_str = env::var("CPH_EDITOR").unwrap_or_else(|_| "auto".to_string());
 
     let mut args = env::args().skip(1);
@@ -368,7 +383,7 @@ fn main() {
             }
             "--lang" => {
                 if let Some(v) = args.next() {
-                    lang_str = v;
+                    cli_lang = Some(v);
                 }
             }
             "--editor" => {
@@ -381,21 +396,20 @@ fn main() {
     }
 
     let _ = fs::create_dir_all(&dir);
-    let lang = Lang::from_str(&lang_str);
     let editor = EditorChoice::from_str(&editor_str);
 
     #[cfg(unix)]
     if env::var("LISTEN_FDS").ok().as_deref() == Some("1") {
         let listener = unsafe { TcpListener::from_raw_fd(3) };
         if let Ok((stream, _)) = listener.accept() {
-            handle_client(stream, &dir, lang, editor);
+            handle_client(stream, &dir, cli_lang.as_deref(), editor);
         }
         return;
     }
 
     if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) {
         for stream in listener.incoming().flatten() {
-            handle_client(stream, &dir, lang, editor);
+            handle_client(stream, &dir, cli_lang.as_deref(), editor);
         }
     }
 }

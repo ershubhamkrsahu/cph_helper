@@ -88,7 +88,7 @@ What `./install.sh` does:
 
 ## Changing Default Language (`cph-server`)
 
-By default, `cph-server` generates `.cpp` files. To switch to Python or Java, edit `~/.config/systemd/user/cph-server.service` and pass `--lang py` or `--lang java` (or set `CPH_LANG=py` / `CPH_LANG=java`):
+By default, `cph-server` generates `.cpp` files. You can switch the default language **directly from the `cph-popup` UI** (`New: C++ | Py | Java` in the footer, saved to `~/.cache/cph-io/default_lang`), or override it in `~/.config/systemd/user/cph-server.service` with `--lang py` / `--lang java`:
 
 ```ini
 ExecStart=/home/legion/.local/bin/cph-server --dir /home/legion/Work/problems --lang py
