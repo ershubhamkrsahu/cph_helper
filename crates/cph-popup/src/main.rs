@@ -335,7 +335,6 @@ struct CphApp {
     status: String,
     status_color: Color32,
     font_size: f32,
-    default_lang: String,
     running: bool,
     rx: Option<Receiver<WorkerMsg>>,
     focus_input_once: bool,
@@ -353,12 +352,6 @@ impl CphApp {
             .and_then(|s| s.trim().parse::<f32>().ok())
             .map(|s| s.clamp(9.0, 24.0))
             .unwrap_or(13.0);
-
-        let default_lang = fs::read_to_string(dir.join("default_lang"))
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| matches!(s.as_str(), "cpp" | "py" | "java"))
-            .unwrap_or_else(|| "cpp".to_string());
 
         let src_path = resolve_source();
         let file_label = src_path
@@ -378,7 +371,6 @@ impl CphApp {
             status: "Ready".to_string(),
             status_color: FG_DIM,
             font_size,
-            default_lang,
             running: false,
             rx: None,
             focus_input_once: true,
@@ -736,30 +728,6 @@ impl eframe::App for CphApp {
                                 .color(FG_DIM)
                                 .font(FontId::monospace(10.0)),
                         );
-
-                        ui.add_space(10.0);
-
-                        for (code, label) in [("java", "Java"), ("py", "Py"), ("cpp", "C++")] {
-                            let selected = self.default_lang == code;
-                            let btn = egui::Button::new(
-                                RichText::new(label)
-                                    .color(if selected { Color32::WHITE } else { FG_DIM })
-                                    .font(FontId::monospace(10.0)),
-                            )
-                            .fill(if selected { ACCENT } else { SURFACE })
-                            .stroke(Stroke::new(1.0_f32, if selected { ACCENT } else { BORDER }))
-                            .rounding(Rounding::same(5.0))
-                            .min_size(Vec2::new(36.0, 20.0));
-                            if ui.add(btn).clicked() && !selected {
-                                self.default_lang = code.to_string();
-                                let _ = fs::write(io_dir().join("default_lang"), code);
-                            }
-                        }
-                        ui.label(
-                            RichText::new("New:")
-                                .color(FG_DIM)
-                                .font(FontId::monospace(10.0)),
-                        );
                     });
                 });
             });
@@ -767,6 +735,17 @@ impl eframe::App for CphApp {
 }
 
 fn main() -> eframe::Result<()> {
+    // Do not open if invoked on an explicitly unsupported file (e.g. .md, .go, .txt)
+    let explicit = env::args()
+        .nth(1)
+        .filter(|s| !s.is_empty())
+        .or_else(|| env::var("ZED_FILE").ok().filter(|s| !s.is_empty()));
+    if let Some(ref path_str) = explicit {
+        if !is_supported(Path::new(path_str)) {
+            return Ok(());
+        }
+    }
+
     let src_path = resolve_source();
     let title = src_path
         .as_ref()
