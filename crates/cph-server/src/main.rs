@@ -160,7 +160,51 @@ fn get_active_zed_workspace() -> Option<PathBuf> {
     }
 }
 
-fn process_payload(body: &[u8], base_dir: &Path, lang: Lang) -> Result<(), String> {
+#[derive(Clone, Copy)]
+enum EditorChoice {
+    Auto,
+    Zed,
+    Vscode,
+}
+
+impl EditorChoice {
+    fn from_str(s: &str) -> Self {
+        match s {
+            "zed" => Self::Zed,
+            "vscode" | "code" => Self::Vscode,
+            _ => Self::Auto,
+        }
+    }
+}
+
+fn is_process_running(name: &str) -> bool {
+    Command::new("pgrep")
+        .args(["-x", name])
+        .output()
+        .is_ok_and(|o| o.status.success())
+}
+
+fn open_in_editor(src_file: &Path, editor: EditorChoice) {
+    let use_vscode = match editor {
+        EditorChoice::Vscode => true,
+        EditorChoice::Zed => false,
+        EditorChoice::Auto => is_process_running("code") && !is_process_running("zed-editor"),
+    };
+
+    if use_vscode {
+        let _ = Command::new("code").arg("-r").arg(src_file).output();
+        let _ = Command::new("hyprctl")
+            .args(["dispatch", "focuswindow", "class:code"])
+            .output();
+    } else {
+        let _ = Command::new("zeditor").arg("-e").arg(src_file).output();
+        let _ = Command::new("hyprctl")
+            .args(["dispatch", "focuswindow", "class:dev.zed.Zed"])
+            .output();
+    }
+}
+
+fn process_payload(body: &[u8], base_dir: &Path, lang: Lang, editor: EditorChoice) -> Result<(), String> {
     let payload: ProblemPayload =
         serde_json::from_slice(body).map_err(|e| format!("invalid JSON: {e}"))?;
 
@@ -205,14 +249,11 @@ fn process_payload(body: &[u8], base_dir: &Path, lang: Lang) -> Result<(), Strin
     fs::write(io_dir.join("last_src"), src_file.to_string_lossy().as_ref())
         .map_err(|e| e.to_string())?;
 
-    let _ = Command::new("zeditor").arg("-e").arg(&src_file).output();
-    let _ = Command::new("hyprctl")
-        .args(["dispatch", "focuswindow", "class:dev.zed.Zed"])
-        .output();
+    open_in_editor(&src_file, editor);
     Ok(())
 }
 
-fn handle_client(stream: TcpStream, base_dir: &Path, lang: Lang) {
+fn handle_client(stream: TcpStream, base_dir: &Path, lang: Lang, editor: EditorChoice) {
     let mut writer = match stream.try_clone() {
         Ok(s) => s,
         Err(_) => return,
@@ -246,7 +287,7 @@ fn handle_client(stream: TcpStream, base_dir: &Path, lang: Lang) {
         return;
     }
 
-    match process_payload(&body, base_dir, lang) {
+    match process_payload(&body, base_dir, lang, editor) {
         Ok(()) => {
             let _ = writer.write_all(
                 b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
@@ -279,6 +320,7 @@ fn main() {
     let mut port: u16 = 10045;
     let mut dir = home_dir().join("Work/problems");
     let mut lang_str = env::var("CPH_LANG").unwrap_or_else(|_| "cpp".to_string());
+    let mut editor_str = env::var("CPH_EDITOR").unwrap_or_else(|_| "auto".to_string());
 
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -300,21 +342,27 @@ fn main() {
                     lang_str = v;
                 }
             }
+            "--editor" => {
+                if let Some(v) = args.next() {
+                    editor_str = v;
+                }
+            }
             _ => {}
         }
     }
 
     let _ = fs::create_dir_all(&dir);
     let lang = Lang::from_str(&lang_str);
+    let editor = EditorChoice::from_str(&editor_str);
 
     if env::var("LISTEN_FDS").ok().as_deref() == Some("1") {
         let listener = unsafe { TcpListener::from_raw_fd(3) };
         if let Ok((stream, _)) = listener.accept() {
-            handle_client(stream, &dir, lang);
+            handle_client(stream, &dir, lang, editor);
         }
     } else if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) {
         for stream in listener.incoming().flatten() {
-            handle_client(stream, &dir, lang);
+            handle_client(stream, &dir, lang, editor);
         }
     }
 }

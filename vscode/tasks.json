@@ -1,0 +1,16 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "CPH: Run",
+      "type": "shell",
+      "command": "/home/legion/.local/bin/cph-popup",
+      "args": ["${file}"],
+      "presentation": {
+        "reveal": "never",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ]
+}
