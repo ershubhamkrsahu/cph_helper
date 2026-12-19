@@ -738,7 +738,7 @@ fn main() -> eframe::Result<()> {
     // Do not open if invoked on an explicitly unsupported file (e.g. .md, .go, .txt)
     let explicit = env::args()
         .nth(1)
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.is_empty() && s != "$ZED_FILE")
         .or_else(|| env::var("ZED_FILE").ok().filter(|s| !s.is_empty()));
     if let Some(ref path_str) = explicit {
         if !is_supported(Path::new(path_str)) {
